@@ -1,0 +1,60 @@
+{
+  "name": "sui-flashloan-examples",
+  "version": "0.1.0",
+  "description": "Professional examples of flash loan implementations on the Sui blockchain",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "dev": "ts-node src/main.ts",
+    "test": "jest",
+    "navi:flashloan": "ts-node src/examples/simpleNaviFlashloan.ts",
+    "suilend:flashloan": "ts-node src/examples/simpleSuilendFlashloan.ts",
+    "simulate:arbitrage": "ts-node src/examples/simulatedArbitrage.ts",
+    "docker:build": "docker-compose build",
+    "docker:start": "docker-compose up -d arbitrage-bot",
+    "docker:stop": "docker-compose down",
+    "docker:logs": "docker-compose logs -f arbitrage-bot",
+    "docker:dev": "docker-compose up dev",
+    "health-check": "node dist/utils/health-check.js",
+    "production": "./run-production.sh start"
+  },
+  "keywords": [
+    "blockchain",
+    "sui",
+    "arbitrage",
+    "flash-loan",
+    "defi",
+    "navi-protocol"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@mysten/sui": "^1.17.0",
+    "@7kprotocol/sdk-ts": "^2.3.7",
+    "@suilend/sdk": "^1.1.49",
+    "@scure/bip39": "^1.2.1",
+    "ed25519-hd-key": "^1.3.0",
+    "buffer": "^6.0.3",
+    "dotenv": "^16.3.1",
+    "node-fetch": "^2.7.0",
+    "navi-sdk": "^1.6.3",
+    "bignumber.js": "^9.1.2"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/node": "^20.10.5",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.2",
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.2"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Angleito/SuiFlashBotTemplate.git"
+  },
+  "private": true
+}
