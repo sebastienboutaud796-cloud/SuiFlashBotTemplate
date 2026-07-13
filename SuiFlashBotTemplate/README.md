@@ -36,6 +36,16 @@ A complete implementation of a flash loan using the Navi Protocol. This example 
 - Handling the borrowed funds
 - Repaying the loan in the same transaction
 
+### Optimized Flash-Loan Liquidation Bot
+
+`src/liquidation/` contains a low-latency Suilend liquidation bot that funds
+liquidations with Navi flash loans and swaps seized collateral through the 7k
+aggregator, all in one atomic transaction. It targets a ~500ms evaluation
+loop via a tiered obligation index, streamed Pyth prices, and multi-endpoint
+RPC racing. Run it with `npm run liquidation:bot` (dry-run by default) and
+see [docs/LIQUIDATION-OPTIMIZATION.md](docs/LIQUIDATION-OPTIMIZATION.md) for
+the architecture, tuning guide, and a chain-selection analysis.
+
 ### 2. SuiLend Protocol Flash Loan
 
 A complete implementation of a flash loan using the SuiLend Protocol. This example demonstrates:

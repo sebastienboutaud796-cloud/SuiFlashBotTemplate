@@ -8,8 +8,14 @@ import { SuiClient } from '@mysten/sui/client';
 import { Transaction } from '@mysten/sui/transactions';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 
-// Mock the dependencies
-jest.mock('@suilend/sdk');
+// Mock the dependencies with factories so jest never loads the real SDKs
+// (they pull in ESM-only transitive dependencies that jest cannot parse).
+jest.mock('@suilend/sdk', () => ({
+  SuilendClient: { initialize: jest.fn() }
+}));
+jest.mock('@suilend/sdk/_generated/suilend', () => ({
+  PUBLISHED_AT: '0xf4ff123a3730fa718761b05ec454d3eefc032ef0528627a0552916194c815904'
+}));
 jest.mock('@mysten/sui/client');
 jest.mock('@mysten/sui/transactions');
 jest.mock('@mysten/sui/keypairs/ed25519');
@@ -49,7 +55,7 @@ describe('Simple SuiLend Flashloan Example', () => {
     });
 
     // Mock Transaction
-    (Transaction as jest.Mock).mockImplementation(() => ({
+    (Transaction as unknown as jest.Mock).mockImplementation(() => ({
       setSender: jest.fn(),
       setGasBudget: jest.fn(),
       moveCall: jest.fn().mockReturnValue({ kind: 'Result', index: 0 }),
@@ -67,8 +73,8 @@ describe('Simple SuiLend Flashloan Example', () => {
     });
 
     // Mock SuiClient
-    (SuiClient as jest.Mock).mockImplementation(() => ({
-      signAndExecuteTransactionBlock: jest.fn().mockResolvedValue({
+    (SuiClient as unknown as jest.Mock).mockImplementation(() => ({
+      signAndExecuteTransaction: jest.fn().mockResolvedValue({
         digest: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
         effects: {
           status: { status: 'success' }
@@ -90,14 +96,14 @@ describe('Simple SuiLend Flashloan Example', () => {
 
     // Verify that the transaction was executed
     expect(result).toBeDefined();
-    expect(result.digest).toBe('0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef');
-    expect(result.effects?.status?.status).toBe('success');
+    expect(result!.digest).toBe('0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef');
+    expect(result!.effects?.status?.status).toBe('success');
   });
 
   test('should handle errors gracefully', async () => {
     // Mock the SuiClient to throw an error
-    (SuiClient as jest.Mock).mockImplementation(() => ({
-      signAndExecuteTransactionBlock: jest.fn().mockRejectedValue(
+    (SuiClient as unknown as jest.Mock).mockImplementation(() => ({
+      signAndExecuteTransaction: jest.fn().mockRejectedValue(
         new Error('Transaction execution failed')
       )
     }));

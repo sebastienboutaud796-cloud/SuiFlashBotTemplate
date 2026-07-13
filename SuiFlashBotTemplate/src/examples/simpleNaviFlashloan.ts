@@ -16,9 +16,10 @@
 import 'dotenv/config'; // Load environment variables
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { SuiClient } from '@mysten/sui/client';
-import { TransactionBlock } from '@mysten/sui/transactions';
+import { Transaction } from '@mysten/sui/transactions';
 import { NAVISDKClient } from 'navi-sdk';
 import { flashloan, repayFlashLoan } from 'navi-sdk/dist/libs/PTB';
+import { pool as naviPools } from 'navi-sdk/dist/address';
 import { PoolConfig } from 'navi-sdk/dist/types';
 // Import necessary modules and constants
 // Note: We're using the real Navi Protocol package ID and pool IDs from the API
@@ -59,17 +60,14 @@ async function executeNaviFlashloan() {
     const coinSymbol = 'USDC';
     logger.info(`Target Token: ${coinSymbol}`);
 
-    // Define the pool configuration for USDC using environment variables
-    // Pool ID 1 corresponds to USDC in the Navi Protocol pools
-    const poolId = process.env.NAVI_USDC_POOL_ID || '0x14d8b80d3d3d7dab5a658e696ff994489b6b6a6f01f146099e9a435c04794b03';
-    const coinType = process.env.NAVI_USDC_COIN_TYPE || '0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN';
-
+    // Pool configuration for USDC: start from the SDK's canonical pool map
+    // (which carries all reserve/balance object ids) and allow the pool id
+    // and coin type to be overridden through environment variables.
+    const basePoolConfig = naviPools.nUSDC ?? naviPools.wUSDC;
     const selectedPoolConfig: PoolConfig = {
-      poolId,
-      type: coinType,
-      assetId: '1',
-      fee: '0',
-      rewardFundId: '0x0'
+      ...basePoolConfig,
+      poolId: process.env.NAVI_USDC_POOL_ID || basePoolConfig.poolId,
+      type: process.env.NAVI_USDC_COIN_TYPE || basePoolConfig.type
     };
 
     logger.info(`Using Pool Config:`, {
@@ -100,10 +98,8 @@ async function executeNaviFlashloan() {
     logger.info(`Using Navi Protocol package ID: ${packageId}`);
 
     const naviClient = new NAVISDKClient({
-      networkType: network as 'mainnet' | 'testnet' | 'devnet',
-      fullnodeUrl: rpcUrl,
-      mnemonic,
-      packageId // Latest package ID from API
+      networkType: network,
+      mnemonic
     });
 
     // Get the first account from the SDK
@@ -114,14 +110,14 @@ async function executeNaviFlashloan() {
 
     // -------- CREATE TRANSACTION BLOCK --------
     logger.info("Creating transaction block...");
-    const txb = new TransactionBlock();
+    const txb = new Transaction();
     txb.setSender(sender);
 
     // Step 1: Execute flashloan - borrow funds
     logger.info(`Executing flashloan to borrow ${borrowAmountUnits} ${coinSymbol}...`);
-    const [borrowedBalance, receipt] = flashloan(
-      txb as any,
-      selectedPoolConfig as PoolConfig,
+    const [borrowedBalance, receipt] = await flashloan(
+      txb,
+      selectedPoolConfig,
       borrowAmount
     );
     logger.info("Flashloan borrow operation added to transaction block.");
@@ -134,9 +130,9 @@ async function executeNaviFlashloan() {
 
     // Step 3: Repay the flashloan
     logger.info("Adding flashloan repayment operation...");
-    repayFlashLoan(
-      txb as any,
-      selectedPoolConfig as PoolConfig,
+    await repayFlashLoan(
+      txb,
+      selectedPoolConfig,
       receipt,
       borrowedBalance
     );
@@ -153,15 +149,14 @@ async function executeNaviFlashloan() {
     const builtTx = await txb.build({ client: suiClient });
 
     // Sign and execute the transaction
-    const result = await suiClient.signAndExecuteTransactionBlock({
-      transactionBlock: builtTx,
+    const result = await suiClient.signAndExecuteTransaction({
+      transaction: builtTx,
       signer: account.keypair as unknown as Ed25519Keypair,
       options: {
         showEffects: true,
         showEvents: true,
         showObjectChanges: true
-      },
-      requestType: "WaitForLocalExecution"
+      }
     });
 
     // Log the transaction result

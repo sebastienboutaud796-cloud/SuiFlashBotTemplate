@@ -1,1 +1,90 @@
-/**\n * simulatedArbitrage.test.ts\n * \n * Unit tests for the simulated arbitrage functionality\n */\n\nimport { MockDatabase } from \"../database/MockDatabase\";\n\n// Mock the logger to prevent console output during tests\njest.mock(\"../utils/logger\", () => ({\n  Logger: {\n    getInstance: jest.fn().mockReturnValue({\n      info: jest.fn(),\n      error: jest.fn(),\n      warn: jest.fn(),\n      debug: jest.fn()\n    })\n  }\n}));\n\ndescribe(\"Simulated Arbitrage\", () => {\n  let mockDb: MockDatabase;\n  \n  beforeEach(() => {\n    mockDb = new MockDatabase();\n  });\n  \n  test(\"MockDatabase should initialize correctly\", async () => {\n    await mockDb.connect();\n    expect(mockDb).toBeDefined();\n  });\n  \n  test(\"MockDatabase should store and retrieve arbitrage opportunities\", async () => {\n    await mockDb.connect();\n    \n    const testOpportunity = {\n      fromToken: \"SUI\",\n      toToken: \"USDC\",\n      amount: 1000,\n      profit: 5.25,\n      profitPercentage: 0.525,\n      route: \"DEX_A -> DEX_B\",\n      timestamp: new Date().toISOString()\n    };\n    \n    await mockDb.addArbitrageOpportunity(testOpportunity);\n    \n    const opportunities = await mockDb.getMockData(\"arbitrageOpportunities\");\n    expect(opportunities).toHaveLength(1);\n    expect(opportunities[0].fromToken).toBe(\"SUI\");\n    expect(opportunities[0].toToken).toBe(\"USDC\");\n    expect(opportunities[0].profit).toBe(5.25);\n  });\n  \n  test(\"MockDatabase should handle token queries\", async () => {\n    await mockDb.connect();\n    \n    const suiToken = await mockDb.getTokenBySymbol(\"SUI\");\n    expect(suiToken).toBeDefined();\n    expect(suiToken.symbol).toBe(\"SUI\");\n    \n    const usdcToken = await mockDb.getTokenBySymbol(\"USDC\");\n    expect(usdcToken).toBeDefined();\n    expect(usdcToken.symbol).toBe(\"USDC\");\n    \n    const nonExistentToken = await mockDb.getTokenBySymbol(\"NONEXISTENT\");\n    expect(nonExistentToken).toBeNull();\n  });\n  \n  test(\"MockDatabase should handle pool queries\", async () => {\n    await mockDb.connect();\n    \n    const tokenPairs = await mockDb.getTokenPairs();\n    expect(tokenPairs).toBeDefined();\n    expect(tokenPairs.length).toBeGreaterThan(0);\n    \n    // Check if SUI-USDC pair exists\n    const suiUsdcPair = tokenPairs.find(\n      pair => \n        (pair.tokenA.includes(\"sui\") && pair.tokenB.includes(\"coin\")) || \n        (pair.tokenB.includes(\"sui\") && pair.tokenA.includes(\"coin\"))\n    );\n    \n    expect(suiUsdcPair).toBeDefined();\n  });\n  \n  afterEach(async () => {\n    await mockDb.disconnect();\n  });\n});
+/**
+ * simulatedArbitrage.test.ts
+ * 
+ * Unit tests for the simulated arbitrage functionality
+ */
+
+import { MockDatabase } from "../database/MockDatabase";
+
+// Mock the logger to prevent console output during tests
+jest.mock("../utils/logger", () => ({
+  Logger: {
+    getInstance: jest.fn().mockReturnValue({
+      info: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn()
+    })
+  }
+}));
+
+describe("Simulated Arbitrage", () => {
+  let mockDb: MockDatabase;
+  
+  beforeEach(() => {
+    mockDb = new MockDatabase();
+  });
+  
+  test("MockDatabase should initialize correctly", async () => {
+    await mockDb.connect();
+    expect(mockDb).toBeDefined();
+  });
+  
+  test("MockDatabase should store and retrieve arbitrage opportunities", async () => {
+    await mockDb.connect();
+    
+    const testOpportunity = {
+      fromToken: "SUI",
+      toToken: "USDC",
+      amount: 1000,
+      profit: 5.25,
+      profitPercentage: 0.525,
+      route: "DEX_A -> DEX_B",
+      timestamp: new Date().toISOString()
+    };
+    
+    await mockDb.addArbitrageOpportunity(testOpportunity);
+    
+    const opportunities = await mockDb.getMockData("arbitrageOpportunities");
+    expect(opportunities).toHaveLength(1);
+    expect(opportunities[0].fromToken).toBe("SUI");
+    expect(opportunities[0].toToken).toBe("USDC");
+    expect(opportunities[0].profit).toBe(5.25);
+  });
+  
+  test("MockDatabase should handle token queries", async () => {
+    await mockDb.connect();
+    
+    const suiToken = await mockDb.getTokenBySymbol("SUI");
+    expect(suiToken).toBeDefined();
+    expect(suiToken.symbol).toBe("SUI");
+    
+    const usdcToken = await mockDb.getTokenBySymbol("USDC");
+    expect(usdcToken).toBeDefined();
+    expect(usdcToken.symbol).toBe("USDC");
+    
+    const nonExistentToken = await mockDb.getTokenBySymbol("NONEXISTENT");
+    expect(nonExistentToken).toBeNull();
+  });
+  
+  test("MockDatabase should handle pool queries", async () => {
+    await mockDb.connect();
+    
+    const tokenPairs = await mockDb.getTokenPairs();
+    expect(tokenPairs).toBeDefined();
+    expect(tokenPairs.length).toBeGreaterThan(0);
+    
+    // Check if SUI-USDC pair exists
+    const suiUsdcPair = tokenPairs.find(
+      pair => 
+        (pair.tokenA.includes("sui") && pair.tokenB.includes("coin")) || 
+        (pair.tokenB.includes("sui") && pair.tokenA.includes("coin"))
+    );
+    
+    expect(suiUsdcPair).toBeDefined();
+  });
+  
+  afterEach(async () => {
+    await mockDb.disconnect();
+  });
+});

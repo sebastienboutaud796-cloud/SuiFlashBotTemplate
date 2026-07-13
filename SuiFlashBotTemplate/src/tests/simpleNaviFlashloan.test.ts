@@ -6,15 +6,35 @@ import { executeNaviFlashloan } from '../examples/simpleNaviFlashloan';
 import { NAVISDKClient } from 'navi-sdk';
 import { flashloan, repayFlashLoan } from 'navi-sdk/dist/libs/PTB';
 import { SuiClient } from '@mysten/sui/client';
-import { TransactionBlock } from '@mysten/sui/transactions';
+import { Transaction } from '@mysten/sui/transactions';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 
-// Mock the dependencies
-jest.mock('navi-sdk');
-jest.mock('navi-sdk/dist/libs/PTB');
-jest.mock('@mysten/sui.js/client');
-jest.mock('@mysten/sui.js/transactions');
-jest.mock('@mysten/sui.js/keypairs/ed25519');
+// Mock the dependencies with factories so jest never loads the real SDKs
+// (navi-sdk pulls in ESM-only transitive dependencies jest cannot parse).
+jest.mock('navi-sdk', () => ({
+  NAVISDKClient: jest.fn()
+}));
+jest.mock('navi-sdk/dist/libs/PTB', () => ({
+  flashloan: jest.fn(),
+  repayFlashLoan: jest.fn()
+}));
+jest.mock('navi-sdk/dist/address', () => ({
+  pool: {
+    nUSDC: {
+      name: 'nUSDC',
+      assetId: 10,
+      poolId: '0xa3582097b4c57630046c0c49a88bfc6b202a3ec0a9db5597c31765f7563755a8',
+      type: '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC',
+      reserveObjectId: '0x4c8a2c72a22ae8da803a8519798d312c86e74a9e0d6ec0eec2bfcf7e4b3fef5e',
+      borrowBalanceParentId: '0xb0b0c7470e96cabbb4f1e8d06bef2fbea65f4dbac52afae8635d9286b1ea9a09',
+      supplyBalanceParentId: '0x08b5ce8574ac3bc9327e66ad5decd34d07ee798f724ad01058e8855ac9acb605',
+      rewardFundId: ''
+    }
+  }
+}));
+jest.mock('@mysten/sui/client');
+jest.mock('@mysten/sui/transactions');
+jest.mock('@mysten/sui/keypairs/ed25519');
 jest.mock('../utils/logger', () => ({
   Logger: {
     getInstance: jest.fn().mockReturnValue({
@@ -58,16 +78,16 @@ describe('Simple Navi Flashloan Example', () => {
       { kind: 'Result', index: 2 }  // remainingBalance
     ]);
 
-    // Mock TransactionBlock
-    (TransactionBlock as jest.Mock).mockImplementation(() => ({
+    // Mock Transaction
+    (Transaction as unknown as jest.Mock).mockImplementation(() => ({
       setSender: jest.fn(),
       setGasBudget: jest.fn(),
       build: jest.fn().mockResolvedValue({})
     }));
 
     // Mock SuiClient
-    (SuiClient as jest.Mock).mockImplementation(() => ({
-      signAndExecuteTransactionBlock: jest.fn().mockResolvedValue({
+    (SuiClient as unknown as jest.Mock).mockImplementation(() => ({
+      signAndExecuteTransaction: jest.fn().mockResolvedValue({
         digest: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
         effects: {
           status: { status: 'success' }
@@ -83,7 +103,6 @@ describe('Simple Navi Flashloan Example', () => {
     // Verify that the NAVISDKClient was initialized correctly
     expect(NAVISDKClient).toHaveBeenCalledWith({
       networkType: 'testnet',
-      fullnodeUrl: 'https://fullnode.testnet.sui.io:443',
       mnemonic: 'test test test test test test test test test test test test'
     });
 
@@ -95,14 +114,14 @@ describe('Simple Navi Flashloan Example', () => {
 
     // Verify that the transaction was executed
     expect(result).toBeDefined();
-    expect(result.digest).toBe('0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef');
-    expect(result.effects?.status?.status).toBe('success');
+    expect(result!.digest).toBe('0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef');
+    expect(result!.effects?.status?.status).toBe('success');
   });
 
   test('should handle errors gracefully', async () => {
     // Mock the SuiClient to throw an error
-    (SuiClient as jest.Mock).mockImplementation(() => ({
-      signAndExecuteTransactionBlock: jest.fn().mockRejectedValue(
+    (SuiClient as unknown as jest.Mock).mockImplementation(() => ({
+      signAndExecuteTransaction: jest.fn().mockRejectedValue(
         new Error('Transaction execution failed')
       )
     }));

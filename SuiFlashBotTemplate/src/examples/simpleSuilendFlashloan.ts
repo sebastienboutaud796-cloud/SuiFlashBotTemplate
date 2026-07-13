@@ -19,6 +19,7 @@ import { SuiClient } from '@mysten/sui/client';
 import { Transaction } from '@mysten/sui/transactions';
 import { SUI_CLOCK_OBJECT_ID } from '@mysten/sui/utils';
 import { SuilendClient } from '@suilend/sdk';
+import { PUBLISHED_AT as SUILEND_PACKAGE_ID } from '@suilend/sdk/_generated/suilend';
 import { Logger } from '../utils/logger';
 
 // Initialize logger with a descriptive context
@@ -117,12 +118,12 @@ async function executeSuilendFlashloan() {
 
     // Borrow the funds
     const borrowResult = txb.moveCall({
-      target: `${suilendClient.lendingMarket.packageId}::lending_market::borrow`,
+      target: `${SUILEND_PACKAGE_ID}::lending_market::borrow`,
       typeArguments: [lendingMarketType, coinType],
       arguments: [
         txb.object(suilendClient.lendingMarket.id),
         txb.pure.u64(reserveArrayIndex),
-        txb.pure.id(obligationId),
+        obligationId,
         txb.pure.u64(borrowAmount),
         txb.object(SUI_CLOCK_OBJECT_ID)
       ]
@@ -136,12 +137,12 @@ async function executeSuilendFlashloan() {
     // Step 5: Repay the flashloan
     logger.info("Adding flashloan repayment operation...");
     txb.moveCall({
-      target: `${suilendClient.lendingMarket.packageId}::lending_market::repay`,
+      target: `${SUILEND_PACKAGE_ID}::lending_market::repay`,
       typeArguments: [lendingMarketType, coinType],
       arguments: [
         txb.object(suilendClient.lendingMarket.id),
         txb.pure.u64(reserveArrayIndex),
-        txb.pure.id(obligationId),
+        obligationId,
         borrowResult,
         txb.pure.u64(borrowAmount),
         txb.object(SUI_CLOCK_OBJECT_ID)
@@ -159,15 +160,14 @@ async function executeSuilendFlashloan() {
     const builtTx = await txb.build({ client: suiClient });
 
     // Sign and execute the transaction
-    const result = await suiClient.signAndExecuteTransactionBlock({
-      transactionBlock: builtTx,
+    const result = await suiClient.signAndExecuteTransaction({
+      transaction: builtTx,
       signer: keypair,
       options: {
         showEffects: true,
         showEvents: true,
         showObjectChanges: true
-      },
-      requestType: "WaitForLocalExecution"
+      }
     });
 
     // Log the transaction result
